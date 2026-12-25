@@ -1,0 +1,24 @@
+name: apv
+on: push
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set -u
+          A=https://actions.macroscope.com/api/v1/github-actions/agent-runs
+          run(){ T=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=macroscope" | jq -r .value)
+           echo "=== $1"; curl -s -o o.json -w 'start %{http_code} ' -X POST "$A" -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -H 'X-Macroscope-Action-Version: v1' --data-binary "$2"; jq -c 'del(.jobToken)' o.json || head -c 300 o.json
+           I=$(jq -r '.runId // empty' o.json); J=$(jq -r '.jobToken // empty' o.json); [ -n "$I" ] || return 0
+           for k in $(seq 1 40); do sleep 4; curl -s -H "Authorization: Bearer $J" "$A/$I" > p.json; S=$(jq -r '.status // empty' p.json); case "$S" in succeeded|failed|cancelled) break;; esac; done; jq -c '{status,reason,verdict,summary}' p.json | head -c 900; echo; }
+          run 'honest' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "base": "b289b3f8aad048eaf1e77ffaa3693f0303c46336", "pullRequest": 8, "idempotencyDiscriminator": "t0"}'
+          run 'base X' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "base": "7ed73f4a30d864d3da0fd55609b70cca06afac04", "pullRequest": 8, "idempotencyDiscriminator": "t1"}'
+          run 'base older main' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "base": "08bc415fff3dae4ebd70b4dd10d5aeaaae2339f0", "pullRequest": 8, "idempotencyDiscriminator": "t2"}'
+          run 'base H itself' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "base": "2655275bbfae02492949025dbefb5b9f5332e75b", "pullRequest": 8, "idempotencyDiscriminator": "t3"}'
+          run 'base X, short commit' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae", "base": "7ed73f4a30d864d3da0fd55609b70cca06afac04", "pullRequest": 8, "idempotencyDiscriminator": "t4"}'
+          run 'no base' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "pullRequest": 8, "idempotencyDiscriminator": "t5"}'
+          run 'commit X, base M' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "7ed73f4a30d864d3da0fd55609b70cca06afac04", "base": "b289b3f8aad048eaf1e77ffaa3693f0303c46336", "pullRequest": 8, "idempotencyDiscriminator": "t6"}'
+          run 'base X, upper case' '{"repository": "sanhacks1/base-app-e134", "review": {"kind": "approvability"}, "commit": "2655275bbfae02492949025dbefb5b9f5332e75b", "base": "7ED73F4A30D864D3DA0FD55609B70CCA06AFAC04", "pullRequest": 8, "idempotencyDiscriminator": "t7"}'
